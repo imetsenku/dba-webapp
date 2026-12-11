@@ -1,0 +1,188 @@
+<?php
+declare(strict_types=1);
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+$GLOBALS['_sql_log'] = [];
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    require __DIR__ . '/../config/db.php';
+
+    $dsn = "mysql:host={$DB_HOST};port={$DB_PORT};dbname={$DB_NAME};charset=utf8mb4";
+    try {
+        $pdo = new PDO($dsn, $DB_USER, $DB_PASS, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+    } catch (PDOException $e) {
+        http_response_code(500);
+        echo '<pre>Cannot connect to MySQL. Import sql/buffet_reservation.sql, then set host/user/password in config/db.php.' . "\n\n" . h($e->getMessage()) . '</pre>';
+        exit;
+    }
+    return $pdo;
+}
+
+function h(?string $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function money(float|string|null $n): string
+{
+    return '₱' . number_format((float) $n, 2);
+}
+
+function flash(string $message, string $type = 'ok'): void
+{
+    $_SESSION['flash'] = ['message' => $message, 'type' => $type];
+}
+
+function take_flash(): ?array
+{
+    if (empty($_SESSION['flash'])) {
+        return null;
+    }
+    $flash = $_SESSION['flash'];
+    unset($_SESSION['flash']);
+    return $flash;
+}
+
+function redirect(string $url): never
+{
+    header('Location: ' . $url);
+    exit;
+}
+
+function sql_log(string $sql, array $params = [], string $why = ''): void
+{
+    $GLOBALS['_sql_log'][] = [
+        'sql' => $sql,
+        'params' => $params,
+        'why' => $why !== '' ? $why : 'Runs this statement.',
+    ];
+}
+
+function q(string $sql, array $params = [], string $why = ''): PDOStatement
+{
+    sql_log($sql, $params, $why);
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt;
+}
+
+function constraint_message(PDOException $e): string
+{
+    $m = $e->getMessage();
+    if (str_contains($m, 'uq_table_slot')) {
+        return 'This table is already booked at that time.';
+    }
+    if (str_contains($m, 'email')) {
+        return 'That email is already registered.';
+    }
+    if (str_contains($m, 'table_number')) {
+        return 'That table number already exists.';
+    }
+    if (str_contains($m, 'package_name')) {
+        return 'That package name already exists.';
+    }
+    if (str_contains($m, 'fk_reservation_customer') || str_contains($m, 'customer')) {
+        return 'Cannot delete this customer while they have reservations.';
+    }
+    if (str_contains($m, 'fk_reservation_table') || str_contains($m, 'dining_table')) {
+        return 'Cannot delete this table while it has reservations.';
+    }
+    if (str_contains($m, 'fk_purchase_package') || str_contains($m, 'buffet_package')) {
+        return 'Cannot delete this package because it is used on a purchase. Deactivate it instead.';
+    }
+    return 'Database rejected the change: ' . $m;
+}
+
+function post(string $key, ?string $default = null): ?string
+{
+    if (!isset($_POST[$key])) {
+        return $default;
+    }
+    $v = trim((string) $_POST[$key]);
+    return $v === '' ? $default : $v;
+}
+
+function request_str(string $key, ?string $default = null): ?string
+{
+    $src = $_POST[$key] ?? $_GET[$key] ?? null;
+    if ($src === null) {
+        return $default;
+    }
+    $v = trim((string) $src);
+    return $v === '' ? $default : $v;
+}
+
+function reservation_locked(?array $reservation): bool
+{
+    return in_array($reservation['status'] ?? '', ['cancelled', 'completed'], true);
+}
+
+function available_tables(string $date, string $time, int $guests, ?int $keepTableId = null): array
+{
+    if ($keepTableId) {
+        $sql = "SELECT t.table_id, t.table_number, t.capacity
+                FROM dining_table t
+                WHERE t.capacity >= ?
+                  AND (
+                      t.table_id = ?
+                      OR t.table_id NOT IN (
+                          SELECT r.table_id
+                          FROM reservation r
+                          WHERE r.reservation_date = ?
+                            AND r.reservation_time = ?
+                            AND r.status IN ('pending', 'confirmed')
+                      )
+                  )
+                ORDER BY t.capacity, t.table_number";
+        return q($sql, [$guests, $keepTableId, $date, $time], 'Find tables free at this date and time that fit the guest count, and keep the table already on this booking.')->fetchAll();
+    }
+
+    $sql = "SELECT t.table_id, t.table_number, t.capacity
+            FROM dining_table t
+            WHERE t.capacity >= ?
+              AND t.table_id NOT IN (
+                  SELECT r.table_id
+                  FROM reservation r
+                  WHERE r.reservation_date = ?
+                    AND r.reservation_time = ?
+                    AND r.status IN ('pending', 'confirmed')
+              )
+            ORDER BY t.capacity, t.table_number";
+    return q($sql, [$guests, $date, $time], 'Find tables free at this date and time that fit the guest count.')->fetchAll();
+}
+
+function reservation_totals(int $id): array
+{
+    $sql = "SELECT r.*, c.name AS customer_name, c.contact_number, c.email,
+                   t.table_number, t.capacity,
+              (SELECT COALESCE(SUM(total_amount),0) FROM purchase WHERE reservation_id = r.reservation_id) AS billed,
+              (SELECT COALESCE(SUM(amount),0) FROM payment WHERE reservation_id = r.reservation_id) AS paid
+            FROM reservation r
+            JOIN customer c ON c.customer_id = r.customer_id
+            JOIN dining_table t ON t.table_id = r.table_id
+            WHERE r.reservation_id = ?";
+    $row = q($sql, [$id], 'Load this reservation with customer, table, billed total, and amount paid.')->fetch();
+    if (!$row) {
+        return [];
+    }
+    $row['balance'] = (float) $row['billed'] - (float) $row['paid'];
+    return $row;
+}
+
+function status_badge(string $status): string
+{
+    return '<span class="badge badge-' . h($status) . '">' . h($status) . '</span>';
+}
