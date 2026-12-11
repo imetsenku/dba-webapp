@@ -120,6 +120,7 @@ $payments = q(
 
 $allPackages = q('SELECT package_id, package_name, price_per_head, is_active FROM buffet_package ORDER BY package_name', [], 'List packages so a new purchase line can be added.')->fetchAll();
 $activePackages = array_filter($allPackages, fn($p) => (int) $p['is_active'] === 1);
+$editPurchaseId = (int) request_str('edit_purchase', '0');
 
 $pageTitle = 'Reservation #' . $id;
 $nav = 'reservations';
@@ -177,11 +178,10 @@ require __DIR__ . '/includes/header.php';
                 <thead><tr><th>Package</th><th>Qty</th><th>Total</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($purchases as $p): ?>
+                    <?php $isEditing = !$locked && $editPurchaseId === (int) $p['purchase_id']; ?>
                     <tr>
                         <td>
-                            <?php if ($locked): ?>
-                                <?= h($p['package_name']) ?>
-                            <?php else: ?>
+                            <?php if ($isEditing): ?>
                             <form method="post" class="actions">
                                 <input type="hidden" name="action" value="update_purchase">
                                 <input type="hidden" name="purchase_id" value="<?= (int) $p['purchase_id'] ?>">
@@ -194,18 +194,26 @@ require __DIR__ . '/includes/header.php';
                                 </select>
                                 <input type="number" min="1" name="quantity" value="<?= (int) $p['quantity'] ?>" style="width:5rem">
                                 <button class="btn small" type="submit">Save</button>
+                                <a class="btn small ghost" href="reservation_view.php?id=<?= $id ?>">Cancel</a>
                             </form>
+                            <?php else: ?>
+                                <?= h($p['package_name']) ?>
                             <?php endif; ?>
                         </td>
                         <td><?= (int) $p['quantity'] ?></td>
                         <td><?= money($p['total_amount']) ?></td>
                         <td>
                             <?php if (!$locked): ?>
-                            <form method="post" onsubmit="return confirm('Remove this package line?')">
-                                <input type="hidden" name="action" value="delete_purchase">
-                                <input type="hidden" name="purchase_id" value="<?= (int) $p['purchase_id'] ?>">
-                                <button class="btn small danger" type="submit">Remove</button>
-                            </form>
+                            <div class="actions">
+                                <?php if (!$isEditing): ?>
+                                    <a class="btn small ghost" href="reservation_view.php?id=<?= $id ?>&amp;edit_purchase=<?= (int) $p['purchase_id'] ?>">Edit</a>
+                                <?php endif; ?>
+                                <form method="post" onsubmit="return confirm('Remove this package line?')">
+                                    <input type="hidden" name="action" value="delete_purchase">
+                                    <input type="hidden" name="purchase_id" value="<?= (int) $p['purchase_id'] ?>">
+                                    <button class="btn small danger" type="submit">Remove</button>
+                                </form>
+                            </div>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -225,7 +233,7 @@ require __DIR__ . '/includes/header.php';
                 <?php endforeach; ?>
             </select>
             <input type="number" min="1" name="quantity" value="<?= (int) $row['number_of_guests'] ?>" style="width:5rem">
-            <button type="submit">Add package</button>
+            <button type="submit"><?= $purchases ? 'Add another package' : 'Add package' ?></button>
         </form>
         <?php endif; ?>
     </section>

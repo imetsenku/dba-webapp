@@ -146,24 +146,53 @@ require __DIR__ . '/includes/header.php';
         <?php else: ?>
             <input type="hidden" name="customer_mode" value="existing">
         <?php endif; ?>
-        <label>Existing customer
-            <select name="customer_id">
-                <option value="">Select…</option>
-                <?php foreach ($customers as $c): ?>
-                    <option value="<?= (int) $c['customer_id'] ?>" <?= (int) ($existing['customer_id'] ?? 0) === (int) $c['customer_id'] ? 'selected' : '' ?>>
-                        <?= h($c['name']) ?> (<?= h($c['contact_number']) ?>)
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </label>
+        <div id="existing-customer-fields">
+            <label>Existing customer
+                <select name="customer_id">
+                    <option value="">Select…</option>
+                    <?php foreach ($customers as $c): ?>
+                        <option value="<?= (int) $c['customer_id'] ?>" <?= (int) ($existing['customer_id'] ?? 0) === (int) $c['customer_id'] ? 'selected' : '' ?>>
+                            <?= h($c['name']) ?> (<?= h($c['contact_number']) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+        </div>
         <?php if (!$id): ?>
-        <div class="grid-3">
-            <label>New name <input name="new_name"></label>
-            <label>New contact <input name="new_contact"></label>
-            <label>New email <input type="email" name="new_email"></label>
+        <div id="new-customer-fields" hidden>
+            <div class="grid-3">
+                <label>New name <input name="new_name"></label>
+                <label>New contact <input name="new_contact"></label>
+                <label>New email <input type="email" name="new_email"></label>
+            </div>
         </div>
         <?php endif; ?>
     </fieldset>
+    <?php if (!$id): ?>
+    <script>
+    (function () {
+        var mode = document.getElementById('customer_mode');
+        var existing = document.getElementById('existing-customer-fields');
+        var neu = document.getElementById('new-customer-fields');
+        if (!mode || !existing || !neu) return;
+        function setDisabled(root, disabled) {
+            var fields = root.querySelectorAll('input, select, textarea');
+            for (var i = 0; i < fields.length; i++) {
+                fields[i].disabled = disabled;
+            }
+        }
+        function sync() {
+            var isNew = mode.value === 'new';
+            existing.hidden = isNew;
+            neu.hidden = !isNew;
+            setDisabled(existing, isNew);
+            setDisabled(neu, !isNew);
+        }
+        mode.addEventListener('change', sync);
+        sync();
+    })();
+    </script>
+    <?php endif; ?>
 
     <fieldset>
         <legend>Table for <?= h($date) ?> at <?= h(substr($time, 0, 5)) ?> · <?= $guests ?> guest(s)</legend>
