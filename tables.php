@@ -12,7 +12,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post('action') === 'delete'
     redirect('tables.php');
 }
 
-$rows = q('SELECT * FROM dining_table ORDER BY table_number', [], 'List all dining tables and their seat counts.')->fetchAll();
+$rows = q('SELECT * FROM dining_table ORDER BY table_id', [], 'List all dining tables and their seat counts, oldest id first.')->fetchAll();
 
 $pageTitle = 'Dining tables';
 $nav = 'tables';

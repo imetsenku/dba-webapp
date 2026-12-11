@@ -89,14 +89,20 @@ INSERT INTO customer (name, contact_number, email) VALUES
     ('Maria Santos',   '09181234567', 'maria@example.com');
 
 INSERT INTO dining_table (table_number, capacity) VALUES
-    ('T1', 4), ('T2', 6), ('T3', 10);
+    ('T4-01', 4), ('T4-02', 4), ('T4-03', 4), ('T4-04', 4),
+    ('T4-05', 4), ('T4-06', 4), ('T4-07', 4), ('T4-08', 4),
+    ('T6-01', 6), ('T6-02', 6), ('T6-03', 6),
+    ('T6-04', 6), ('T6-05', 6), ('T6-06', 6),
+    ('T10-01', 10), ('T10-02', 10), ('T10-03', 10), ('T10-04', 10),
+    ('T14-01', 14), ('T14-02', 14);
 
 INSERT INTO buffet_package (package_name, description, price_per_head) VALUES
     ('Lunch Buffet',  'Weekday lunch, unlimited',    499.00),
     ('Dinner Buffet', 'Dinner with premium dishes',  799.00);
 
 INSERT INTO reservation (customer_id, table_id, reservation_date, reservation_time, number_of_guests, status)
-VALUES (1, 2, '2026-12-05', '18:00:00', 5, 'confirmed');
+SELECT 1, table_id, '2026-12-05', '18:00:00', 5, 'confirmed'
+FROM dining_table WHERE table_number = 'T6-01';
 
 INSERT INTO purchase (reservation_id, package_id, quantity, total_amount)
 VALUES (1, 2, 5, 3995.00);

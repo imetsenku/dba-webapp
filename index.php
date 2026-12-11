@@ -89,7 +89,7 @@ require __DIR__ . '/includes/header.php';
 <div class="row">
     <div>
         <h1>Dashboard</h1>
-        <p class="lede">KPIs for a chosen date. Seed data uses 2026-12-05.</p>
+        <p class="lede">Overview of bookings, guests, payments, and open tables for the date you pick.</p>
     </div>
     <form method="get" class="actions">
         <label>Date
