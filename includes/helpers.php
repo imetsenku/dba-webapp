@@ -143,11 +143,10 @@ function available_tables(string $date, string $time, int $guests, ?int $keepTab
                           FROM reservation r
                           WHERE r.reservation_date = ?
                             AND r.reservation_time = ?
-                            AND r.status IN ('pending', 'confirmed')
                       )
                   )
                 ORDER BY t.capacity, t.table_number";
-        return q($sql, [$guests, $keepTableId, $date, $time], 'Find tables free at this date and time that fit the guest count, and keep the table already on this booking.')->fetchAll();
+        return q($sql, [$guests, $keepTableId, $date, $time], 'Find tables free at this date and time that fit the guest count, including cancelled and completed bookings that still hold the MySQL unique slot, and keep the table already on this booking.')->fetchAll();
     }
 
     $sql = "SELECT t.table_id, t.table_number, t.capacity
@@ -158,10 +157,9 @@ function available_tables(string $date, string $time, int $guests, ?int $keepTab
                   FROM reservation r
                   WHERE r.reservation_date = ?
                     AND r.reservation_time = ?
-                    AND r.status IN ('pending', 'confirmed')
               )
             ORDER BY t.capacity, t.table_number";
-    return q($sql, [$guests, $date, $time], 'Find tables free at this date and time that fit the guest count.')->fetchAll();
+    return q($sql, [$guests, $date, $time], 'Find tables free at this date and time that fit the guest count, including cancelled and completed bookings that still hold the MySQL unique slot.')->fetchAll();
 }
 
 function reservation_totals(int $id): array
@@ -185,4 +183,21 @@ function reservation_totals(int $id): array
 function status_badge(string $status): string
 {
     return '<span class="badge badge-' . h($status) . '">' . h($status) . '</span>';
+}
+
+function payment_state(float $billed, float $paid): string
+{
+    if ($paid + 0.009 >= $billed) {
+        return 'paid';
+    }
+    if ($paid > 0.009) {
+        return 'partial';
+    }
+    return 'unpaid';
+}
+
+function payment_badge(string $state): string
+{
+    $label = $state === 'partial' ? 'Partial' : ucfirst($state);
+    return '<span class="badge badge-' . h($state) . '">' . h($label) . '</span>';
 }

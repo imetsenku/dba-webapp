@@ -151,21 +151,32 @@ require __DIR__ . '/includes/header.php';
 <section class="card stack">
     <h2>Status</h2>
     <div class="actions">
-        <?php if ($row['status'] === 'pending'): ?>
-            <form method="post"><input type="hidden" name="action" value="status"><input type="hidden" name="status" value="confirmed"><button type="submit">Confirm</button></form>
-        <?php endif; ?>
-        <?php if (in_array($row['status'], ['pending', 'confirmed'], true)): ?>
-            <form method="post"><input type="hidden" name="action" value="status"><input type="hidden" name="status" value="completed"><button class="secondary" type="submit">Complete</button></form>
-            <form method="post"><input type="hidden" name="action" value="status"><input type="hidden" name="status" value="cancelled"><button class="danger" type="submit">Cancel</button></form>
-        <?php endif; ?>
-        <?php if ($row['status'] === 'cancelled'): ?>
-            <p class="muted">Cancelled bookings stay in reports. Deleting is only for mistakes (CASCADE).</p>
-        <?php endif; ?>
+        <?php
+        $statusButtons = [
+            'pending' => ['label' => 'Set pending', 'class' => 'btn ghost'],
+            'confirmed' => ['label' => 'Confirm', 'class' => ''],
+            'completed' => ['label' => 'Complete', 'class' => 'secondary'],
+            'cancelled' => ['label' => 'Cancel', 'class' => 'danger'],
+        ];
+        foreach ($statusButtons as $value => $btn):
+            if ($value === $row['status']) {
+                continue;
+            }
+        ?>
+            <form method="post">
+                <input type="hidden" name="action" value="status">
+                <input type="hidden" name="status" value="<?= h($value) ?>">
+                <button type="submit"<?= $btn['class'] !== '' ? ' class="' . h($btn['class']) . '"' : '' ?>><?= h($btn['label']) ?></button>
+            </form>
+        <?php endforeach; ?>
         <form method="post" onsubmit="return confirm('Delete this reservation and its purchases/payments? Prefer Cancel.')">
             <input type="hidden" name="action" value="delete_reservation">
             <button class="btn ghost danger" type="submit">Delete</button>
         </form>
     </div>
+    <?php if ($row['status'] === 'cancelled'): ?>
+        <p class="muted">Cancelled bookings stay in reports. Use Set pending if this was a mistake. Delete only removes the row (CASCADE).</p>
+    <?php endif; ?>
     <?php if (!empty($row['notes'])): ?><p>Notes: <?= h($row['notes']) ?></p><?php endif; ?>
     <p class="muted"><?= h($row['contact_number']) ?> · <?= h($row['email']) ?></p>
 </section>

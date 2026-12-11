@@ -90,6 +90,9 @@ tr:last-child td { border-bottom: 0; }
 .badge-confirmed { background: var(--confirmed); }
 .badge-completed { background: var(--completed); }
 .badge-cancelled { background: var(--cancelled); }
+.badge-unpaid { background: var(--accent); }
+.badge-partial { background: var(--warn); }
+.badge-paid { background: var(--ok); }
 
 form.stack, .stack { display: grid; gap: 0.75rem; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
